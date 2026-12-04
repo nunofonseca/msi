@@ -362,7 +362,7 @@ get.data2paths.counts<-reactive({
   data2$order[data2$order==""]="Unk"
   data2$kingdom<-as.character(data2$kingdom)
   data2$kingdom[data2$kingdom==""]="Unk"
-  ids=paste(data$kingdom,data$order,data2$family,data2$genus,data2$species,sep=":")
+  ids=paste(data2$kingdom,data2$order,data2$family,data2$genus,data2$species,sep=":")
   data2$ids=ids
   data3<-aggregate(data2$nreads,by=list(data2$ids),FUN=sum)
   colnames(data3)<-c("paths","counts")
@@ -562,8 +562,8 @@ renderPlotly({
   ## sample reads classified total reads species.level
   ## 
   colnames(sclass)<-c("sample","reads.classified","total.reads","species.level")
-  sclass$notclass<-sclass$total.reads-sclass$reads.classified
-  p <- plot_ly(sclass, x = ~reads.classified, y = ~sample, type = 'bar', orientation = 'h', name = '# Reads classified at species level',
+  sclass$notclass<-sclass$total.reads-sclass$species.level
+  p <- plot_ly(sclass, x = ~species.level, y = ~sample, type = 'bar', orientation = 'h', name = '# Reads classified at species level',
         marker = list(color = 'rgba(246, 78, 139, 0.6)',
                       line = list(color = 'rgba(246, 78, 139, 1.0)',
                                   width = 3))) %>%
@@ -649,7 +649,7 @@ renderD3tree({
   data2$kingdom<-as.character(data2$kingdom)
   data2$kingdom[data2$kingdom==""]="Unk"
 
-  ids=paste(data$kingdom,data$order,data2$family,data2$genus,data2$species,sep=":")
+  ids=paste(data2$kingdom,data2$order,data2$family,data2$genus,data2$species,sep=":")
   data2$ids=ids
   head(ids)
   data3<-aggregate(data2$nreads,by=list(data2$ids),FUN=sum)
@@ -681,7 +681,7 @@ renderPlotly({
   colors=colfunc(10)
 #colors <- rev(topo.colors(8))
 #colnames(x)
-  x<-x[,-c(1,2,3,4,5,6),drop=FALSE]
+  x<-x[,setdiff(colnames(x), c("species","genus","family","order","kingdom")),drop=FALSE]
     print(head(x))
   print(typeof(x))
   heatmaply(x,colors = colors,xaxis_font_size="10pt")
@@ -704,7 +704,7 @@ renderPlotly({
   colors=colfunc(10)
 #colors <- rev(topo.colors(8))
 
-  x<-x[,-c(1,2,3,4,5,6),drop=FALSE]
+  x<-x[,setdiff(colnames(x), c("species","genus","family","order","kingdom")),drop=FALSE]
   xc<-cor(x,method="spearman")
   p<-heatmaply(xc,colors = colors,xaxis_font_size="10pt")
   p

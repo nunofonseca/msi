@@ -42,10 +42,11 @@ lca <- function(paths, threshold=1.0, sep=":",
 
     ## remove trailing NAs
     if ( remove.trailing.nas ) {
-        paths <- sapply(paths,FUN=sub,pattern="(:NA)+$",replacement="",ignore.case=TRUE)   
+        paths <- sapply(paths,FUN=sub,pattern=paste0("(",sep,"NA)+$"),replacement="",ignore.case=TRUE)   
     }
     ## workaround to handle paths with toplevel entries only
-    paths<-paste(paths,":NA-",sep="")
+    sentinel <- paste0(sep,"NA-")
+    paths<-paste0(paths,sentinel)
     v<-sapply(paths,function(l) strsplit(l,sep)[[1]])
     ##
     if ( typeof(v) == "list" ) {
@@ -64,7 +65,7 @@ lca <- function(paths, threshold=1.0, sep=":",
     nt<-apply(v,1,table,useNA="no")
     if (typeof(nt) == "integer") {
         ## single entry        
-        return(sub(":NA-$","",x=paths[1]))
+        return(sub(paste0(sentinel,"$"),"",x=paths[1]))
     }
     vals<-lapply(nt,function(x) x/sum(x,na.rm=TRUE))#,simplify=FALSE)
         
@@ -84,7 +85,7 @@ lca <- function(paths, threshold=1.0, sep=":",
     v2<-v[1:e,cols,drop=FALSE]
 
     r<-unique(apply(v2,c(2),paste,sep=sep,collapse=sep))
-    return(sub(":NA-$","",x=r))
+    return(sub(paste0(sentinel,"$"),"",x=r))
 }
 
 test_lca <- function () {
@@ -118,7 +119,9 @@ test_lca <- function () {
     print(t)
     thr<-tests[[t]]$threshold
     if (is.null(thr)) thr<-1.0
-    v<-lca(tests[[t]]$input,threshold = thr)
+    rm_nas<-isTRUE(tests[[t]]$remove.trailing.nas)
+    norm_ent<-isTRUE(tests[[t]]$normalize.entries)
+    v<-lca(tests[[t]]$input,threshold = thr,remove.trailing.nas = rm_nas,normalize.entries = norm_ent)
     if ( (is.na(tests[[t]]$output) && is.na(v)) ||
          ( !is.na(v) && v==tests[[t]]$output ) ) {
         passed <- passed+1

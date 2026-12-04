@@ -178,8 +178,8 @@ EOF
 ## list of variables defined
 function get_all_params_tool {
     set -o posix
-    set | grep ${1}_ | sed "s/${1}_//;s/=.*//"
-    set +o posix    
+    set | grep "^${1}_" | sed "s/^${1}_//;s/=.*//"
+    set +o posix
 }
 
 
@@ -214,7 +214,7 @@ function get_params_tool {
 	local tmpfile=$(mktemp)
 	echo $whitelist_params|tr "," "\n" > $tmpfile
 	set +e +o pipefail
-	get_all_params_tool $tool|grep  -f $tmpfile
+	get_all_params_tool "$tool" | grep -F -x -f "$tmpfile"
 	set -e -o pipefail
 	rm -f $tmpfile
     fi
@@ -270,7 +270,7 @@ function run_blast {
     local mbk_blast_options=$(get_blast_options | tail -n 1)
     ## transform the options from long to short
     ##
-    local params=$(echo "$mbk_blast_options" | sed "s/-refdb/-D/;s/-max_hsps/-m/;s/-word_size/-w/;s/-perc_identity/-I/;s/-qcov_hsp_perc/-q/;s/-gapopen/-G/;s/-gapextend/-E/;s/-reward/-r/;s/-evalue/-e/;s/-penalty/-p/;s/-max_target_seqs/-M/;s/-taxids_blacklist_files=/-N/;s/-taxids_poslist_files/-P/;s/-task/-X/;s/-taxdir/-T/;")
+    local params=$(echo "$mbk_blast_options" | sed "s/-refdb/-D/;s/-max_hsps/-m/;s/-word_size/-w/;s/-perc_identity/-I/;s/-qcov_hsp_perc/-q/;s/-gapopen/-G/;s/-gapextend/-E/;s/-reward/-r/;s/-evalue/-e/;s/-penalty/-p/;s/-max_target_seqs/-M/;s/-taxids_blacklist_files/-N/;s/-taxids_poslist_files/-P/;s/-task/-X/;s/-taxdir/-T/;")
 
     ## :( using a global variable here..
     if [ "$blast_refdb-" == "-" ]; then
@@ -308,9 +308,9 @@ while getopts "I:B:T:E:C:c:n:i:m:M:e:q:o:b:t:hdrSV"  Option; do
 	C ) CLUSTER_MIN_READS=$OPTARG;;
 	c ) CONF_FILE=$OPTARG;;
 	T ) CD_HIT_CLUSTER_THRESHOLD=$OPTARG;;
-	B ) blast_min_id=$OPTARG;;
+	B ) blast_perc_identity=$OPTARG;;
 	e ) EXPERIMENT_ID=$OPTARG;;
-	E ) EVALUE=$OPTARG;;
+	E ) blast_evalue=$OPTARG;;
 	m ) MIN_LEN=$OPTARG;;
 	M ) MAX_LEN=$OPTARG;;
 	q ) MIN_QUAL=$OPTARG;;
@@ -375,7 +375,7 @@ if [ "$METADATAFILE-" != "-" ]; then
     validate_metadata_file $METADATAFILE
 fi
 
-pinfo "cmd: $0 $@" > /dev/stderr
+pinfo "cmd: $0 $*"
 ################################################################################
 ## start working....
 ##set +e
@@ -400,7 +400,7 @@ pinfo "Found $NFILES fastq.gz files in $FASTQ_DIRS."
 FASTQ_FILES2=""
 set +e
 for ddd in $FASTQ_FILES; do
-    $(file_in_metadata_file $METADATAFILE $(basename $ddd))
+    file_in_metadata_file "$METADATAFILE" "$(basename "$ddd")"
     D=$?
     if [ $D == 0 ]; then
 	FASTQ_FILES2="$FASTQ_FILES2 $ddd"
@@ -474,15 +474,16 @@ function polish_sequences {
 	    ## consensus
 	    ## pilon:  https://github.com/broadinstitute/pilon/wiki
 	    ## racon: https://github.com/isovic/racon (fragment correction with self overlaps)
-	    if [  ! -e $out2/$cluster_id.polished.fasta ]; then
-		racon $out2/$cluster_id.seqs.fastq $out2/$cluster_id.sam $out2/$cluster_id.fastq -t $THREADS > $out2/$cluster_id.polished.fastq.tmp  && mv $out2/$cluster_id.polished.fastq.tmp $out2/$cluster_id.polished.fasta
-		if [ ! -e $out2/$cluster_id.polished.fasta ]; then
-		    # racon failed to polish
+	    if [ ! -s "$out2/$cluster_id.polished.fasta" ]; then
+		if racon "$out2/$cluster_id.seqs.fastq" "$out2/$cluster_id.sam" "$out2/$cluster_id.fastq" -t "$THREADS" > "$out2/$cluster_id.polished.fastq.tmp" && [ -s "$out2/$cluster_id.polished.fastq.tmp" ]; then
+		    mv "$out2/$cluster_id.polished.fastq.tmp" "$out2/$cluster_id.polished.fasta"
+		else
+		    # racon failed to polish or produced empty output
+		    rm -f "$out2/$cluster_id.polished.fastq.tmp"
 		    pwarn "Racon failed for $out2/$cluster_id"
-		    sed -n '1~4s/^@/>/p;2~4p' $out2/$cluster_id.fastq > $out2/$cluster_id.polished.fasta.tmp
-		    mv $out2/$cluster_id.polished.fasta.tmp $out2/$cluster_id.polished.fasta
+		    sed -n '1~4s/^@/>/p;2~4p' "$out2/$cluster_id.fastq" > "$out2/$cluster_id.polished.fasta.tmp"
+		    mv "$out2/$cluster_id.polished.fasta.tmp" "$out2/$cluster_id.polished.fasta"
 		fi
-		
 	    else
 		pinfo "Skipping the generation of $out2/$cluster_id.polished.fasta"
 	    fi
@@ -604,7 +605,7 @@ function num_reads_in_centroids_stats_file {
     local sample_name=$3
     local note=$4
     if [  -e  $centroids_file ]; then
-	local NR=$(grep "size=" $centroids_file|sed -E "s/.*size=([0-9]+):.*/\1/"|awk '{s+=$1} END {print s}')
+	local NR=$(grep "size=" "$centroids_file" | sed -E "s/.*size=([0-9]+)(:.*|$)/\1/" | awk '{s+=$1} END {print s}')
 	if [ "$NR-" == "-" ]; then
 	    NR=0
 	fi
@@ -671,7 +672,6 @@ function process_fastq {
     mkdir -p $QC1
     pref=$sample_name
     FQ_FILE_F1=$SAMPLE_OUT_FOLDER/$pref.f1.fastq.gz
-    FQ_FILE_F2=$SAMPLE_OUT_FOLDER/$pref.f2.fastq.gz
 
     ## fastqc
     if [ $GEN_FASTQC_REPORT == "Y" ]; then
@@ -691,15 +691,6 @@ function process_fastq {
 	pinfo "Skipping generation of $FQ_FILE_F1"
     else
 	$CUTA_CMD -q $MIN_QUAL,$MIN_QUAL  -m $MIN_LEN -M $MAX_LEN -o $FQ_FILE_F1 $fq_file
-    fi
-    
-    ######################################################
-    ##
-    STATS_FILE2=$(get_stats_filename 2 $SAMPLE_OUT_FOLDER/$sample_name)
-    if [  -e $STATS_FILE2 ] && [ $STATS_FILE2 -nt $FQ_FILE_F2 ] &&  [ "$LAZY-" == "y-" ]; then
-	pinfo "Keeping cached  $STATS_FILE2"
-    else
-	msi_fastq_stats.sh $FQ_FILE_F2 "raw_post_filter" $sample_name $INFO_FILE  | grep -v "^$" > $STATS_FILE2.tmp && mv $STATS_FILE2.tmp $STATS_FILE2
     fi
     
     ######################################################
@@ -787,7 +778,7 @@ function process_fastq {
 	## recluster
 	## -M unlimited memory
 	cd-hit-est  -i $CENTROIDS1.tmp -o $CENTROIDS1-cdhit  -c $CD_HIT_CLUSTER_THRESHOLD -M 0 -T $THREADS  -g 1 -G 1 -d 0
-	NC=`wc -l $CENTROIDS1-cdhit| cut -f 1 -d\ `
+	NC=$(wc -l < "$CENTROIDS1-cdhit")
 	if [ $NC -eq 0 ]; then
 	    # no clusters
 	    cp $CENTROIDS1.tmp  $CENTROIDS1
@@ -812,8 +803,8 @@ function process_fastq {
 	fi
     fi
 
-    NC=`wc -l $CENTROIDS1| cut -f 1 -d\ `
-    if [ $NC -eq 0 ]; then
+    NC=$(wc -l < "$CENTROIDS1")
+    if [ "$NC" -eq 0 ]; then
 	## empty fasta file
 	process_fastq_no_results $CENTROIDS
 	fasta_stats_file $CENTROIDS $STATS_FILE3 $sample_name "polished_reads"
@@ -832,7 +823,7 @@ function process_fastq {
 	    if [ "${MD[PRIMER_SET]^^}-" == "NONE-" ] ||
 	       [ "${MD[PRIMER_SET]^^}-" == "-" ] ; then
 		pinfo "No primers for $fq_file"
-		sed  -E "s/ /_/g;s/size=(.*)$/\1/;s/^>(.*)$/>\1:adapter=none:/" $CENTROIDS1 > $CENTROIDS.tmp && mv $CENTROIDS.tmp $CENTROIDS
+		sed -E "s/ /_/g;s/^>(.*)$/>\1:adapter=none:/" "$CENTROIDS1" > "$CENTROIDS.tmp" && mv "$CENTROIDS.tmp" "$CENTROIDS"
 
 	    else
 		pinfo "Calling cutadapter"
@@ -846,6 +837,13 @@ function process_fastq {
 		mv $new_file.tmp $CENTROIDS
 		rm -f $new_file
 	    fi
+	fi
+    else
+	if [ -e "$CENTROIDS" ] && [ "$CENTROIDS" -nt "$CENTROIDS1" ] && [ "$LAZY-" == "y-" ]; then
+	    pinfo "skipping adapter tagging (already done)"
+	else
+	    pinfo "No metadata file provided; keeping centroids without primer removal"
+	    sed -E "s/ /_/g;s/^>(.*)$/>\1:adapter=none:/" "$CENTROIDS1" > "$CENTROIDS.tmp" && mv "$CENTROIDS.tmp" "$CENTROIDS"
 	fi
     fi
 

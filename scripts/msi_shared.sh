@@ -144,7 +144,7 @@ function load_metadata {
 	perror "file $1 not found or not readable"
 	exit 1
     fi
-    if [ "$1-" == "unclassified.fastq.gz-" ]; then
+    if [ "${2:-}-" == "unclassified.fastq.gz-" ]; then
 	# nothing to do
 	return
     fi    

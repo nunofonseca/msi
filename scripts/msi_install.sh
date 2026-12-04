@@ -82,9 +82,10 @@ function install_blast_db {
     pushd $INSTALL_DIR/db
     gem install --verbose ncbi-blast-dbs
     ncbi-blast-dbs nt taxdb
-    for f in $(ls *.tar.gz); do
-	tar xzvf $f
-	rm -f $f
+    for f in *.tar.gz; do
+	[ -e "$f" ] || continue
+	tar xzvf "$f"
+	rm -f "$f"
     done
     ## make index
     ##makembindex -input nt

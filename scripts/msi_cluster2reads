@@ -2,6 +2,9 @@
 set -o pipefail
 set -ue
 
+PATH2SCRIPT=$(dirname "${BASH_SOURCE[0]}")
+source "$PATH2SCRIPT/msi_shared.sh"
+
 
 function usage {
     echo "Usage: msi_cluster2reads [-c msi_param.conf -d -h -o out_folder] -i reads.txt"
@@ -47,6 +50,7 @@ if [ "$READS_FILE-" == "-" ]; then
 fi
 
 tmpfile=$(mktemp)
+trap 'rm -f "$tmpfile"' EXIT
 
 set +e
 grep -f $READS_FILE $OUT_FOLDER/*/*/final_clusters.tsv> $tmpfile

@@ -39,7 +39,7 @@ HOST=
 REP_NAME=
 DEBUG=0
 
-while getopts "t:P:I:n:h"  Option
+while getopts "t:P:I:n:dh"  Option
 do
     case $Option in
 	t) ifile=$OPTARG;;
