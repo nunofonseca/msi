@@ -1,11 +1,12 @@
 .PHONY: help build apptainer-build docker-build install conda-env \
         test-unit test test-container test-apptainer test-docker lint clean distclean
 
-MSI_INSTALL_DIR ?= $(CURDIR)/msi_install
-APPTAINER       ?= apptainer
-SIF_IMAGE       ?= msi.sif
-DOCKER          ?= $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null || echo docker)
-DOCKER_IMAGE    ?= msi:latest
+MSI_INSTALL_DIR  ?= $(CURDIR)/msi_install
+APPTAINER        ?= apptainer
+SIF_IMAGE        ?= $(CURDIR)/msi.sif
+APPTAINER_TMPDIR ?= $(CURDIR)/.apptainer_tmp
+DOCKER           ?= $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null || echo docker)
+DOCKER_IMAGE     ?= msi:latest
 
 ACTIVE_BASH_SCRIPTS := scripts/msi scripts/msi_cluster2reads scripts/msi_display_report scripts/msi_docker scripts/msi_fastq_stats.sh scripts/msi_install.sh scripts/msi_rename_columns.sh scripts/msi_shared.sh scripts/msi_tidyup_results scripts/msi_time_it tests/run_tests.sh tests/tests_aux.sh tests/run_unit_tests.sh
 
@@ -27,8 +28,12 @@ help:
 
 build: apptainer-build
 
-apptainer-build:
-	$(APPTAINER) build --fakeroot "$(SIF_IMAGE)" msi.def
+$(SIF_IMAGE): msi.def
+	mkdir -p "$(APPTAINER_TMPDIR)"
+	APPTAINER_TMPDIR="$(APPTAINER_TMPDIR)" $(APPTAINER) build --fakeroot "$@" msi.def
+	rm -rf "$(APPTAINER_TMPDIR)"
+
+apptainer-build: $(SIF_IMAGE)
 
 docker-build:
 	$(DOCKER) build -f Dockerfile -t "$(DOCKER_IMAGE)" .
@@ -51,7 +56,7 @@ test:
 
 test-container: test-apptainer
 
-test-apptainer:
+test-apptainer: $(SIF_IMAGE)
 	$(APPTAINER) exec --bind "$(CURDIR):/opt/msi" --pwd /opt/msi "$(SIF_IMAGE)" \
 		bash -c 'source /opt/msi_install/msi_env.sh && ./tests/run_tests.sh'
 
@@ -76,7 +81,7 @@ lint:
 	fi
 
 clean:
-	rm -rf msi_tests_res
+	rm -rf msi_tests_res "$(APPTAINER_TMPDIR)"
 
 distclean: clean
 	rm -f "$(SIF_IMAGE)"
