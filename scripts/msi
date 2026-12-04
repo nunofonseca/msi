@@ -461,9 +461,29 @@ function polish_sequences {
 		#continue
 		head -n 2 $out2/$cluster_id.fastq | sed "1s/^@/>/" > $ref		
 	else
-	    grep -E "^$cluster_id\s" $out2/final_clusters.tsv |cut -f 2 > $out2/$cluster_id.seq_ids
-	    grep -f $out2/$cluster_id.seq_ids -F -A 3 $out2/sorted.fastq | grep -v -- "^--$" > $out2/$cluster_id.seqs.fastq
-	    rm -f $out2/$cluster_id.seq_ids
+	    perl -e '
+		use strict; use warnings;
+		my ($cid, $cl_file, $fq_file) = @ARGV;
+		my %ids;
+		open my $cf, "<", $cl_file or die "Cannot open $cl_file: $!";
+		while (<$cf>) {
+		    chomp;
+		    my ($c, $id) = split /\t/, $_, 2;
+		    next unless defined $id && $c eq $cid;
+		    $id =~ s/\s.*//;
+		    $ids{$id} = 1;
+		}
+		close $cf;
+		open my $fq, "<", $fq_file or die "Cannot open $fq_file: $!";
+		while (my $h = <$fq>) {
+		    my $s = <$fq>; my $p = <$fq>; my $q = <$fq>;
+		    last unless defined $q;
+		    (my $id = $h) =~ s/^@//;
+		    $id =~ s/\s.*//s;
+		    print $h, $s, $p, $q if $ids{$id};
+		}
+		close $fq;
+	    ' "$cluster_id" "$out2/final_clusters.tsv" "$out2/sorted.fastq" > "$out2/$cluster_id.seqs.fastq"
 	    ## align
 	    if [ ! -e $out2/$cluster_id.sam ]; then
 		minimap2 -ax map-ont $out2/$cluster_id.fastq $out2/$cluster_id.seqs.fastq > $out2/$cluster_id.sam.tmp && mv $out2/$cluster_id.sam.tmp  $out2/$cluster_id.sam
@@ -789,9 +809,41 @@ function process_fastq {
 	    #	    grep "*$" $CENTROIDS1-cdhit.clstr|cut -f 2 -d\>|sed "s/:size.*//" >$CENTROIDS1.tmp2
 	    # discard everything added to the readname
 	    ## grep "*$" $CENTROIDS1-cdhit.clstr|cut -f 2 -d\>|sed "s/:.*//" >$CENTROIDS1.tmp2
-	    grep "*$" $CENTROIDS1-cdhit.clstr|cut -f 2 -d\>|sed "s/:size.*//" >$CENTROIDS1.tmp2
-	    grep -A 1 -F -f $CENTROIDS1.tmp2 $CENTROIDS1.tmp | grep -v --  "--" > $CENTROIDS1.tmp3
-	    mv $CENTROIDS1.tmp3  $CENTROIDS1.tmp4
+	    perl -e '
+		use strict; use warnings;
+		my ($clstr_file, $fa_file) = @ARGV;
+		my %reps;
+		open my $cf, "<", $clstr_file or die "Cannot open $clstr_file: $!";
+		while (<$cf>) {
+		    chomp;
+		    next unless /\*$/;
+		    if (/>(.+?)\.\.\./) {
+			$reps{$1} = 1;
+		    }
+		}
+		close $cf;
+		open my $fa, "<", $fa_file or die "Cannot open $fa_file: $!";
+		my ($keep, $seq) = (0, "");
+		while (my $line = <$fa>) {
+		    chomp $line;
+		    if ($line =~ /^>/) {
+			print "$seq\n" if $keep && length($seq);
+			$seq = "";
+			(my $id = $line) =~ s/^>//;
+			$id =~ s/\s.*//;
+			if ($reps{$id}) {
+			    print "$line\n";
+			    $keep = 1;
+			} else {
+			    $keep = 0;
+			}
+		    } elsif ($keep) {
+			$seq .= $line;
+		    }
+		}
+		print "$seq\n" if $keep && length($seq);
+		close $fa;
+	    ' "$CENTROIDS1-cdhit.clstr" "$CENTROIDS1.tmp" > "$CENTROIDS1.tmp4"
 	    ## tree
 	    clstr_sort_by.pl < $CENTROIDS1-cdhit.clstr  > $CENTROIDS1-cdhit.clstr.sorted
 	    clstr2tree.pl $CENTROIDS1-cdhit.clstr.sorted  >  $CENTROIDS1-cdhit.clstr.sorted.tree

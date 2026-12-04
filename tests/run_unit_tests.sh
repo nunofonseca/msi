@@ -531,6 +531,127 @@ run_unit_test "msi_display_report accepts -d flag" test_msi_display_report_accep
 run_unit_test "dashboard.Rmd fixes column drop, data2, and species.level plot" test_dashboard_rmd_fixes
 run_unit_test "lib/R/lca.R respects sep and forwards test_lca options" test_lca_r_sep_and_options
 
+# Bug: polish_sequences used unanchored `grep -f ... -F -A 3` so read1 matched read10.
+test_msi_polish_exact_read_id_matching() {
+    local tmp
+    tmp=$(mktemp -d)
+    make_msi_stub_env "$tmp"
+    mkdir -p "$tmp/in" "$tmp/logs"
+    make_stub_fastq "$tmp/in/sampleP.fastq.gz"
+
+    cat <<'EOF' > "$tmp/bin/isONclust"
+#!/usr/bin/env bash
+outfolder=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --outfolder) outfolder="$2"; shift 2;;
+        --fastq|--t|--mapped_threshold|--aligned_threshold) shift 2;;
+        --ont) shift;;
+        --version) echo "isONclust 0.0.6.1"; exit 0;;
+        *) shift;;
+    esac
+done
+mkdir -p "$outfolder"
+printf "0\tread1\n0\tread2\n1\tread10\n1\tread11\n" > "$outfolder/final_clusters.tsv"
+printf "0\tread1\tACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n" > "$outfolder/final_cluster_origins.tsv"
+printf "1\tread10\tTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n" >> "$outfolder/final_cluster_origins.tsv"
+printf "@read1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read2\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read10\nTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read11\nTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n" > "$outfolder/sorted.fastq"
+EOF
+    chmod +x "$tmp/bin/isONclust"
+
+    PATH="$REPO_ROOT/scripts:$tmp/bin:$PATH" MSI_DIR="$tmp" STUB_LOG_DIR="$tmp/logs" \
+        msi -i "$tmp/in" -o "$tmp/out" -S >/dev/null 2>"$tmp/err.log" || { cat "$tmp/err.log" >&2; rm -rf "$tmp"; return 1; }
+
+    local seqs_fq="$tmp/out/sampleP/sampleP-isonclust/0.seqs.fastq"
+    if [ ! -s "$seqs_fq" ]; then
+        echo "Missing $seqs_fq" >&2
+        rm -rf "$tmp"
+        return 1
+    fi
+    if grep -q "^@read10" "$seqs_fq"; then
+        echo "PREFIX_LEAK: read10 leaked into $seqs_fq" >&2
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "$tmp"
+}
+
+# Bug: CD-HIT representative extraction used `grep -A 1 -F -f`, causing prefix collisions
+# (read1 matching read10) and silently truncating multi-line FASTA sequences.
+test_msi_cdhit_exact_id_and_multiline_fasta() {
+    local tmp
+    tmp=$(mktemp -d)
+    make_msi_stub_env "$tmp"
+    mkdir -p "$tmp/in" "$tmp/logs"
+    make_stub_fastq "$tmp/in/sampleM.fastq.gz"
+
+    cat <<'EOF' > "$tmp/bin/isONclust"
+#!/usr/bin/env bash
+outfolder=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --outfolder) outfolder="$2"; shift 2;;
+        --fastq|--t|--mapped_threshold|--aligned_threshold) shift 2;;
+        --ont) shift;;
+        --version) echo "isONclust 0.0.6.1"; exit 0;;
+        *) shift;;
+    esac
+done
+mkdir -p "$outfolder"
+printf "0\tread1\n0\tread2\n1\tread10\n1\tread11\n" > "$outfolder/final_clusters.tsv"
+printf "0\tread1\tACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n" > "$outfolder/final_cluster_origins.tsv"
+printf "1\tread10\tTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\tIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n" >> "$outfolder/final_cluster_origins.tsv"
+printf "@read1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read2\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read10\nTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n@read11\nTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n" > "$outfolder/sorted.fastq"
+EOF
+
+    # Stub racon outputs a wrapped 2-line FASTA sequence (80bp total)
+    cat <<'EOF' > "$tmp/bin/racon"
+#!/usr/bin/env bash
+if [ "${1:-}" = "--version" ]; then echo "v1.5.0"; exit 0; fi
+target="$3"
+hdr=$(head -n 1 "$target" | sed 's/^@/>/')
+printf "%s\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\nTGCATGCATGCATGCATGCATGCATGCATGCATGCATGCA\n" "$hdr"
+EOF
+
+    # Stub cd-hit-est merges read10 into read1's cluster (only read1 is representative '*')
+    cat <<'EOF' > "$tmp/bin/cd-hit-est"
+#!/usr/bin/env bash
+in=""
+out=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -i) in="$2"; shift 2;;
+        -o) out="$2"; shift 2;;
+        *) shift;;
+    esac
+done
+printf ">read1:size=2\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n" > "$out"
+printf ">Cluster 0\n0\t80nt, >read1:size=2... *\n1\t80nt, >read10:size=2... at 99%%\n" > "${out}.clstr"
+EOF
+    chmod +x "$tmp/bin/isONclust" "$tmp/bin/racon" "$tmp/bin/cd-hit-est"
+
+    PATH="$REPO_ROOT/scripts:$tmp/bin:$PATH" MSI_DIR="$tmp" STUB_LOG_DIR="$tmp/logs" \
+        msi -i "$tmp/in" -o "$tmp/out" -S >/dev/null 2>"$tmp/err.log" || { cat "$tmp/err.log" >&2; rm -rf "$tmp"; return 1; }
+
+    local fa="$tmp/out/sampleM/sampleM.centroids.fasta"
+    if grep -q "read10" "$fa"; then
+        echo "Prefix collision: non-representative read10 included in $fa" >&2
+        cat "$fa" >&2
+        rm -rf "$tmp"
+        return 1
+    fi
+    if ! grep -q "ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTTGCATGCATGCATGCATGCATGCATGCATGCATGCATGCA" "$fa"; then
+        echo "Multi-line FASTA sequence was truncated in $fa" >&2
+        cat "$fa" >&2
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "$tmp"
+}
+
+run_unit_test "msi polish_sequences uses exact read ID matching (no prefix leak)" test_msi_polish_exact_read_id_matching
+run_unit_test "msi CD-HIT extraction uses exact IDs and preserves multi-line FASTA" test_msi_cdhit_exact_id_and_multiline_fasta
+
 echo "Unit tests failed: $UNIT_FAILED / $UNIT_TOTAL"
 if [ "$UNIT_FAILED" -ne 0 ]; then
     exit 1
