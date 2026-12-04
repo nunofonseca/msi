@@ -1,4 +1,5 @@
 msi.sif
 .apptainer_tmp/
+.conda_env/
 msi_install/
 msi_tests_res/

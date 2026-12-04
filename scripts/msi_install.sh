@@ -34,7 +34,7 @@ ALL_SOFT="$ALL_TOOLS  blast_db_slow blast_db"
 
 # upgraded 2019-12-04:
 # upgraded 2023-03-25:2.10
-cutadapt_VERSION=4.3
+cutadapt_VERSION=5.2
 # https://pypi.org/project/isONclust/
 # upgraded 2023-03-25
 isONclust_VERSION=0.0.6.1
@@ -43,15 +43,15 @@ isONclust_VERSION=0.0.6.1
 metabinkit_VERSION=0.2.4
 metabinkit_URL=https://github.com/envmetagen/metabinkit/archive/${metabinkit_VERSION}.tar.gz
 
-fastq_utils_VERSION=0.25.3
+fastq_utils_VERSION=0.25.5
 fastq_utils_URL=https://github.com/nunofonseca/fastq_utils/archive/$fastq_utils_VERSION.tar.gz
 
-FASTQC_VERSION=0.11.9
-FASTQC_URL=http://www.bioinformatics.babraham.ac.uk/projects/fastqc/fastqc_v${FASTQC_VERSION}.zip
+FASTQC_VERSION=0.12.1
+FASTQC_URL=https://www.bioinformatics.babraham.ac.uk/projects/fastqc/fastqc_v${FASTQC_VERSION}.zip
 
 ##
 
-minimap2_VERSION=2.17
+minimap2_VERSION=2.31
 minimap2_URL="https://github.com/lh3/minimap2/releases/download/v$minimap2_VERSION/minimap2-${minimap2_VERSION}_x64-linux.tar.bz2"
 
 CD_HIT_VERSION=4.8.1
@@ -189,14 +189,15 @@ function install_racon {
     rm -f tmp.tar.gz
     wget -c $racon_URL -O tmp.tar.gz
     tar -xzvf tmp.tar.gz
-    cd racon-${racon_VERSION}
+    pushd racon-${racon_VERSION}
     mkdir -p build
     pushd build
     cmake -DCMAKE_BUILD_TYPE=Release ..
     make
     cp bin/racon $INSTALL_BIN
     popd
-    rm -rf racon
+    popd
+    rm -rf racon-${racon_VERSION} tmp.tar.gz
     popd
     pinfo "Installing racon...done."
 }
@@ -264,7 +265,7 @@ if (version\$major > 3 || (version\$major == 3 && version\$minor>5)) {
 message("_____________________________________________________")
 
 message("Installing packages")
-packages2install<-c("Matrix","data.table","devtools","shiny","plotly","DT","r2d3","tidyr","sunburstR","d3heatmap","gplots","rmarkdown","flexdashboard","d3Tree","R.utils")
+packages2install<-c("Matrix","data.table","devtools","shiny","plotly","DT","r2d3","tidyr","sunburstR","heatmaply","gplots","rmarkdown","flexdashboard","d3Tree","R.utils","optparse")
 
 for (p in packages2install ) {
   message("PACKAGE:",p,"\n")
@@ -442,9 +443,9 @@ if [ "$CONDA_ENVIR-" == "1-" ]; then
     conda install -n $envir_name -c bioconda  -c conda-forge cutadapt=$cutadapt_VERSION -y
     conda install -n $envir_name -c bioconda  -c conda-forge isOnclust=$isONclust_VERSION -y
     conda install -n $envir_name -c bioconda  -c conda-forge fastq_utils=$fastq_utils_VERSION -y
-    conda install -n $envir_name -c bioconda  -c conda-forge fastqc=$fastqc_VERSION -y
+    conda install -n $envir_name -c bioconda  -c conda-forge fastqc=$FASTQC_VERSION -y
     conda install -n $envir_name -c bioconda  -c conda-forge minimap2=$minimap2_VERSION -y
-    conda install -n $envir_name -c bioconda  -c conda-forge cd-hit=$cd_hit_VERSION -y
+    conda install -n $envir_name -c bioconda  -c conda-forge cd-hit=$CD_HIT_VERSION -y
     conda install -n $envir_name -c bioconda  -c conda-forge racon=$racon_VERSION -y
     conda install -n $envir_name -c bioconda  -c conda-forge emboss=$emboss_VERSION -y
     #1.4.13-he513fc3_0

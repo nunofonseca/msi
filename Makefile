@@ -1,5 +1,5 @@
 .PHONY: help build apptainer-build docker-build install conda-env \
-        test-unit test test-container test-apptainer test-docker lint clean distclean
+        test-unit test test-container test-apptainer test-docker test-conda lint clean distclean
 
 MSI_INSTALL_DIR  ?= $(CURDIR)/msi_install
 APPTAINER        ?= apptainer
@@ -7,6 +7,9 @@ SIF_IMAGE        ?= $(CURDIR)/msi.sif
 APPTAINER_TMPDIR ?= $(CURDIR)/.apptainer_tmp
 DOCKER           ?= $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null || echo docker)
 DOCKER_IMAGE     ?= msi:latest
+CONDA            ?= $(shell command -v mamba 2>/dev/null || command -v conda 2>/dev/null || echo conda)
+CONDA_ENV_DIR    ?= $(CURDIR)/.conda_env
+CONDA_PKGS       ?= python=3.11 metabinkit cutadapt isonclust fastq_utils fastqc minimap2 cd-hit racon emboss
 
 ACTIVE_BASH_SCRIPTS := scripts/msi scripts/msi_cluster2reads scripts/msi_display_report scripts/msi_docker scripts/msi_fastq_stats.sh scripts/msi_install.sh scripts/msi_rename_columns.sh scripts/msi_shared.sh scripts/msi_tidyup_results scripts/msi_time_it tests/run_tests.sh tests/tests_aux.sh tests/run_unit_tests.sh
 
@@ -16,15 +19,16 @@ help:
 	@echo "  make apptainer-build  - Build Apptainer image ($(SIF_IMAGE)) from msi.def"
 	@echo "  make docker-build     - Build Docker/Podman image ($(DOCKER_IMAGE)) from Dockerfile"
 	@echo "  make install          - Install MSI and dependencies to MSI_INSTALL_DIR ($(MSI_INSTALL_DIR))"
-	@echo "  make conda-env        - Create a conda environment with MSI dependencies"
+	@echo "  make conda-env        - Create a local conda/mamba environment at CONDA_ENV_DIR ($(CONDA_ENV_DIR))"
 	@echo "  make test-unit        - Run standalone unit tests (no bioinformatics tools required)"
 	@echo "  make test             - Run full test suite locally (sources MSI_INSTALL_DIR/msi_env.sh if present)"
+	@echo "  make test-conda       - Create conda env if needed and run full test suite in it"
 	@echo "  make test-container   - Run full test suite in container (default: test-apptainer)"
 	@echo "  make test-apptainer   - Run full test suite inside $(SIF_IMAGE)"
 	@echo "  make test-docker      - Run full test suite inside $(DOCKER_IMAGE)"
 	@echo "  make lint             - Run bash -n, perl -cw, and shellcheck (if available)"
 	@echo "  make clean            - Remove temporary test outputs (msi_tests_res)"
-	@echo "  make distclean        - Remove temporary test outputs and $(SIF_IMAGE)"
+	@echo "  make distclean        - Remove temporary test outputs, $(SIF_IMAGE), and $(CONDA_ENV_DIR)"
 
 build: apptainer-build
 
@@ -41,8 +45,14 @@ docker-build:
 install:
 	./scripts/msi_install.sh -i "$(MSI_INSTALL_DIR)"
 
-conda-env:
-	./scripts/msi_install.sh -E
+$(CONDA_ENV_DIR)/conda-meta/history:
+	$(CONDA) create -y -p "$(CONDA_ENV_DIR)" -c conda-forge -c bioconda $(CONDA_PKGS)
+	./scripts/msi_install.sh -i "$(CONDA_ENV_DIR)" -C
+
+conda-env: $(CONDA_ENV_DIR)/conda-meta/history
+
+test-conda: $(CONDA_ENV_DIR)/conda-meta/history
+	MSI_DIR="$(CONDA_ENV_DIR)" $(CONDA) run -p "$(CONDA_ENV_DIR)" /usr/bin/bash -c 'export PATH="$$PATH:/usr/bin:/bin"; ./tests/run_tests.sh'
 
 test-unit:
 	./tests/run_unit_tests.sh
@@ -84,4 +94,4 @@ clean:
 	rm -rf msi_tests_res "$(APPTAINER_TMPDIR)"
 
 distclean: clean
-	rm -f "$(SIF_IMAGE)"
+	rm -rf "$(SIF_IMAGE)" "$(CONDA_ENV_DIR)"
