@@ -1,18 +1,21 @@
-FROM fedora:36
+FROM fedora:44
 LABEL maintainer="nuno.fonseca at gmail.com"
 
 ## wrapper to msi
-RUN echo '#!/usr/bin/env bash' > /usr/bin/msi && echo 'source /opt/msi_install/msi_env.sh' >> /usr/bin/msi && echo '/opt/msi_install/bin/msi "$@"' >> /usr/bin/msi && chmod u+x /usr/bin/msi
+RUN printf '#!/usr/bin/env bash\nsource /opt/msi_install/msi_env.sh\nexec /opt/msi_install/bin/msi "$@"\n' > /usr/bin/msi \
+    && chmod a+x /usr/bin/msi
 
-ADD scripts ./scripts/
-#ADD tests ./tests/
-ADD template ./template/
-COPY LICENSE .
-COPY README.md .
-COPY scripts/msi_install.sh .
-RUN chmod a+x msi_install.sh
+COPY scripts ./scripts/
+COPY template ./template/
+COPY LICENSE README.md ./
+RUN chmod a+x scripts/msi_install.sh
 
-RUN dnf update -y && dnf install -y git bzip2-devel bzip2 zlib-devel git gcc wget make xz-devel tar make wget grep  perl  bash java python3 R  cmake ncurses-devel libcurl-devel openssl-devel pandoc python3-devel python3-pip python2 python time EMBOSS
+RUN dnf update -y && dnf install -y \
+    bash bzip2 bzip2-devel cmake EMBOSS gcc gcc-c++ git grep \
+    java-latest-openjdk-headless libcurl-devel make ncurses-devel \
+    openssl-devel pandoc perl python3 python3-devel python3-pip \
+    python-unversioned-command R tar time unzip wget which xz-devel zlib-devel \
+    && dnf clean all
+
 RUN ./scripts/msi_install.sh -i /opt/msi_install
 WORKDIR /opt/msi
-

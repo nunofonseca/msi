@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # =========================================================
 # Copyright 2019-2020,  Nuno A. Fonseca (nuno dot fonseca at gmail dot com)
 #
@@ -18,31 +19,36 @@
 #
 # =========================================================
 
-let num_failed=0
-let num_tests=0
+num_failed=0
+num_tests=0
 
 function must_fail {
-    cmd=$*
-    STATUS=PASSED
-    bash -c "$cmd" 2> /dev/null
-    if [ 0 -eq $? ];  then      
+    local cmd="$*"
+    local STATUS=PASSED
+    local rc=0
+    bash -c "$cmd" 2>/dev/null || rc=$?
+    if [ "$rc" -eq 0 ]; then
         STATUS=FAILED
-        let num_failed=num_failed+1
+        num_failed=$((num_failed + 1))
     fi
-    let num_tests=num_tests+1
-    echo $STATUS $cmd
+    num_tests=$((num_tests + 1))
+    echo "$STATUS $cmd"
 }
 
 function must_succeed {
-    cmd=$*
-    STATUS=PASSED
-    bash -c "$cmd" 2> /dev/null
-    if [ 0 -ne $? ];  then      
+    local cmd="$*"
+    local STATUS=PASSED
+    local rc=0
+    local err_log
+    err_log=$(mktemp)
+    bash -c "$cmd" 2>"$err_log" || rc=$?
+    if [ "$rc" -ne 0 ]; then
         STATUS=FAILED
-        bash -c "$cmd"
-        let num_failed=num_failed+1
+        cat "$err_log" >&2
+        num_failed=$((num_failed + 1))
     fi
-    let num_tests=num_tests+1
-    echo $STATUS $cmd
+    rm -f "$err_log"
+    num_tests=$((num_tests + 1))
+    echo "$STATUS $cmd"
 }
 

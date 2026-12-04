@@ -2,7 +2,7 @@
 
 PATH2SCRIPT=$(dirname "${BASH_SOURCE[0]}" )
 
-PATH2MSI=$(which msi)
+PATH2MSI=$(command -v msi 2>/dev/null || true)
 if [ "$MSI_DIR-" == "-" ]; then
     if [ "$PATH2MSI-" == "-" ]; then
 	# use current folder (last resort)
@@ -22,10 +22,13 @@ PATH=$PATH2SCRIPT/../scripts:$PATH
 
 PATH2TESTS=$PATH2SCRIPT
 TMPDIR=$PWD/msi_tests_res
+mkdir -p "$TMPDIR"
 NULL_REDIR=/dev/null
-NULL_REDIR=/dev/stdout
 
 ######################################################
+
+echo "*** msi unit tests"
+must_succeed "$PATH2TESTS/run_unit_tests.sh"
 
 
 ## test params file
@@ -54,7 +57,7 @@ must_succeed "msi  -I tests/metadata/metadata1.tsv -S -i tests/samples/s1/ -o $T
 must_succeed "zdiff -q ./tests/out/t1.running.stats.tsv.gz $TMPDIR/t1/running.stats.tsv.gz"
 
 must_succeed "msi -I tests/metadata/metadata1.tsv -r  -S -i tests/samples/s1/ -o $TMPDIR/t2"
-must_succeed "zdiff -q $TMPDIR/t2/running.stats.tsv.gz $TMPDIR/t2/running.stats.tsv.gz"
+must_succeed "zdiff -q ./tests/out/t1.running.stats.tsv.gz $TMPDIR/t2/running.stats.tsv.gz"
 
 
 # no results for binning 
@@ -69,8 +72,8 @@ must_succeed "msi  -I tests/metadata/metadata2.tsv  -i tests/samples/s4/ -o $TMP
 ## samples
 must_succeed "msi  -I tests/metadata/metadata2.tsv  -i tests/samples/s5/ -o $TMPDIR/t5 -b $TMPDIR/refdb/db1"
 
-must_succeed " [ $(zcat  $TMPDIR/t5/binres.tsv.gz|cut -f 1|tail -n +2|sort -u|wc -l) == 2 ]"
-must_succeed " [ $(zcat  $TMPDIR/t5/results.tsv.gz|cut -f 1|tail -n +2|sort -u|wc -l) == 2 ]"
+must_succeed "[ -s \"$TMPDIR/t5/binres.tsv.gz\" ] && [ \$(zcat \"$TMPDIR/t5/binres.tsv.gz\" | cut -f 1 | tail -n +2 | sort -u | wc -l) -eq 2 ]"
+must_succeed "[ -s \"$TMPDIR/t5/results.tsv.gz\" ] && [ \$(zcat \"$TMPDIR/t5/results.tsv.gz\" | cut -f 1 | tail -n +2 | sort -u | wc -l) -eq 2 ]"
 
 cat <<EOF > $TMPDIR/msi.params
 METADATAFILE=tests/metadata/metadata2.tsv
@@ -137,18 +140,18 @@ EOF
 
 must_succeed "msi  -c $TMPDIR/msi.params"
 
-must_succeed " [ $(zcat  $TMPDIR/t5a/binres.tsv.gz|cut -f 1|tail -n +2|sort -u|wc -l) == 2 ]"
-must_succeed " [ $(zcat  $TMPDIR/t5a/results.tsv.gz|cut -f 1|tail -n +2|sort -u|wc -l) == 2 ]"
+must_succeed "[ -s \"$TMPDIR/t5a/binres.tsv.gz\" ] && [ \$(zcat \"$TMPDIR/t5a/binres.tsv.gz\" | cut -f 1 | tail -n +2 | sort -u | wc -l) -eq 2 ]"
+must_succeed "[ -s \"$TMPDIR/t5a/results.tsv.gz\" ] && [ \$(zcat \"$TMPDIR/t5a/results.tsv.gz\" | cut -f 1 | tail -n +2 | sort -u | wc -l) -eq 2 ]"
 
 must_succeed "msi  -c $TMPDIR/msi2.params -S"
 
 
 must_succeed "msi  -I tests/metadata/metadata2.tsv  -i tests/samples/s4/ -o $TMPDIR/t4 -b $TMPDIR/refdb/db1"
 
-must_succeed " [ $(zcat  $TMPDIR/t4/binres.tsv.gz|wc -l) == $(zcat  $TMPDIR/t4/results.tsv.gz|wc -l) ] "
+must_succeed "[ -s \"$TMPDIR/t4/binres.tsv.gz\" ] && [ -s \"$TMPDIR/t4/results.tsv.gz\" ] && [ \$(zcat \"$TMPDIR/t4/binres.tsv.gz\" | wc -l) -eq \$(zcat \"$TMPDIR/t4/results.tsv.gz\" | wc -l) ]"
 
 #1 samples
-must_succeed " [ $(zcat  $TMPDIR/t4/binres.tsv.gz|cut -f 1|tail -n +2|sort -u|wc -l) == 1 ]"
+must_succeed "[ -s \"$TMPDIR/t4/binres.tsv.gz\" ] && [ \$(zcat \"$TMPDIR/t4/binres.tsv.gz\" | cut -f 1 | tail -n +2 | sort -u | wc -l) -eq 1 ]"
 
 
 
@@ -160,11 +163,10 @@ must_succeed " [ $(zcat  $TMPDIR/t4/binres.tsv.gz|cut -f 1|tail -n +2|sort -u|wc
 echo Failed tests: $num_failed
 echo Number of tests: $num_tests
 
-exit
-
-if [ $num_failed == 0 ]; then
-    rm -rf $TMPDIR
+if [ "$num_failed" -eq 0 ]; then
+    rm -rf "$TMPDIR"
+    exit 0
 fi
-exit $num_failed
+exit 1
 
 

@@ -1,0 +1,42 @@
+Bootstrap: docker
+From: fedora:44
+
+%labels
+    Maintainer nuno.fonseca at gmail.com
+    Description MSI - Taxonomic identification pipeline for amplicon sequencing reads
+
+%files
+    scripts /opt/msi_src/scripts
+    template /opt/msi_src/template
+    LICENSE /opt/msi_src/LICENSE
+    README.md /opt/msi_src/README.md
+
+%post
+    set -euo pipefail
+    dnf update -y && dnf install -y \
+        bash bzip2 bzip2-devel cmake EMBOSS gcc gcc-c++ git grep \
+        java-latest-openjdk-headless libcurl-devel make ncurses-devel \
+        openssl-devel pandoc perl python3 python3-devel python3-pip \
+        python-unversioned-command R tar time unzip wget which xz-devel zlib-devel \
+    && dnf clean all
+
+    cd /opt/msi_src
+    chmod a+x scripts/msi_install.sh
+    ./scripts/msi_install.sh -i /opt/msi_install
+
+    cat <<'EOF' > /usr/bin/msi
+#!/usr/bin/env bash
+source /opt/msi_install/msi_env.sh
+exec /opt/msi_install/bin/msi "$@"
+EOF
+    chmod a+x /usr/bin/msi
+    mkdir -p /opt/msi
+
+%environment
+    export MSI_DIR=/opt/msi_install
+    export PATH=/opt/msi_install/bin:/opt/msi_install/python/bin:$PATH
+    export PYTHONUSERBASE=/opt/msi_install/python
+    export R_LIBS=/opt/msi_install/Rlibs:${R_LIBS:-}
+
+%runscript
+    exec /usr/bin/msi "$@"
