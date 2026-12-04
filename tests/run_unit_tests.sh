@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # =========================================================
+# Copyright 2026,  Nuno A. Fonseca (nuno dot fonseca at gmail dot com)
+#
 # Unit tests for MSI scripts and test harness.
 # Runs standalone without requiring external bioinformatics tools.
 # =========================================================

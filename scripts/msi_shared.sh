@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =========================================================
-# Copyright 2019-2020,  Nuno A. Fonseca (nuno dot fonseca at gmail dot com)
+# Copyright 2019-2026,  Nuno A. Fonseca (nuno dot fonseca at gmail dot com)
 #
 #
 # This is free software: you can redistribute it and/or modify
