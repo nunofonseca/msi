@@ -21,7 +21,7 @@ source $PATH2SCRIPT/tests_aux.sh
 PATH=$PATH2SCRIPT/../scripts:$PATH
 
 PATH2TESTS=$PATH2SCRIPT
-TMPDIR=$PWD/msi_tests_res
+TMPDIR=${MSI_TEST_TMPDIR:-$(mktemp -d "$PWD/msi_tests_res.XXXXXX")}
 mkdir -p "$TMPDIR"
 NULL_REDIR=/dev/null
 

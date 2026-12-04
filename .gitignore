@@ -3,3 +3,4 @@ msi.sif
 .conda_env/
 msi_install/
 msi_tests_res/
+msi_tests_res.*/

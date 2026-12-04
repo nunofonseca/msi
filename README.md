@@ -16,7 +16,7 @@
 
 ### Overview
 
-<img src="images/MSI_steps_sum.png" align="left" height="158" width="68" > was designed for sequencing reads with higher error rates (e.g., as the ones produced by Nanopore's sequencers) but also works with reads with lower error rates (e.g., Illumina). MSI performs the five operations outlined in the Figure. As input MSI requires FASTQ files (with the reads), and optionally a file with information about the primers (TSV) used and a BLAST database. As output, MSI will produce a fasta file with the centroids of the clusters based on the polished reads (the number of reads in each cluster is kept in the header), and a TSV file with information about each cluster. If a file is provided with primer information, then the adapaters are removed from the polished sequences (a record is kept of which adapter/primer was deleted from each sequence). Finally the polished sequences, after primer removal, are aligned using BLAST against the database provided and the resulting hits binned (associate a taxon to each sequence when possible) and saved to a TSV file.
+<img src="images/MSI_steps_sum.png" align="left" height="158" width="68" > was designed for sequencing reads with higher error rates (e.g., as the ones produced by Nanopore's sequencers) but also works with reads with lower error rates (e.g., Illumina). MSI performs the five operations outlined in the Figure. As input MSI requires FASTQ files (with the reads), and optionally a file with information about the primers (TSV) used and a BLAST database. As output, MSI will produce a fasta file with the centroids of the clusters based on the polished reads (the number of reads in each cluster is kept in the header), and a TSV file with information about each cluster. If a file is provided with primer information, then the adapters are removed from the polished sequences (a record is kept of which adapter/primer was deleted from each sequence). Finally the polished sequences, after primer removal, are aligned using BLAST against the database provided and the resulting hits binned (associate a taxon to each sequence when possible) and saved to a TSV file.
 
 ### Installation
 
@@ -41,7 +41,7 @@ Alternatively you may install the software from source following the instruction
 
 ##### Pre-built docker image with MSI
 
-A pre-built image with the latest version of MSI can be dowloaded with the following command:
+A pre-built image with the latest version of MSI can be downloaded with the following command:
  
     docker pull nunofonseca/msi:latest
 
@@ -63,6 +63,18 @@ A docker image containing MSI can be created, after [getting the sources](#Getti
 
 
 See the [Docker userguide](https://docs.docker.com/) for more details.
+
+#### Apptainer & Makefile
+
+An Apptainer definition file ([msi.def](msi.def)) and a top-level [Makefile](Makefile) are provided for building containers and running tests (Apptainer is the default container runtime):
+
+    make build            # builds ./msi.sif from msi.def
+    make test-apptainer   # builds msi.sif if needed and runs ./tests/run_tests.sh inside it
+    make test-conda       # creates a local conda/mamba environment (.conda_env) and runs tests
+    make test-unit        # runs fast standalone unit tests (no bioinformatics tools required)
+    make lint             # runs bash -n, perl -cw, and shellcheck
+
+Docker/Podman targets (`make docker-build`, `make test-docker`) are also available.
 
 #### Manual Installation
 
@@ -89,14 +101,14 @@ MSI requires several third-party programs in order to work. A script (`scripts/m
 To install MSI to a specific folder (e.g., ~/msi) run
     ./scripts/msi_install.sh -i ~/msi
 
-The installation script will download and install third party software used by MSI (e.g., R packages, blast, etc) therefore it will need internet acess and will take several minutes to conclude.
+The installation script will download and install third party software used by MSI (e.g., R packages, blast, etc) therefore it will need internet access and will take several minutes to conclude.
 
 
 ##### Setup
 
 A file msi_env.sh will be created on the toplevel installation folder (~/msi in the above example) with the configuration setup for the shell. To enable the configuration is necessary to load the configuration with the `source` command, e.g., 
 
-    source $HOME/msi_env.sh
+    source ~/msi/msi_env.sh
 
 The above command needs to be run each time a terminal is opened or be added to the $HOME/.bash_profile file.
 
@@ -146,7 +158,7 @@ METADATAFILE="samplesheet.tsv"       # metadata about each fastq file
 SKIP_BLAST="N"                       # Stop MSI before blast? Yes/No
 TAXONOMY_DATA_DIR="$MSI_DIR/db"      # path to the taxonomy database 
 CLUSTER_MIN_READS=1                  # minimum number of reads per cluster
-CD_HIT_CLUSTER_THRESHOLD=0.99        # cluster/group reads with a similitiry greater than the given threshould (range from 0 to 1)
+CD_HIT_CLUSTER_THRESHOLD=0.99        # cluster/group reads with a similarity greater than the given threshold (range from 0 to 1)
 PRIMER_MAX_ERROR=0.2                 # maximum error accepted when matching a primer sequence to the reads
 
 MIN_LEN=40                           # Reads shorter than MIN_LEN are discarded
@@ -166,7 +178,7 @@ CLUST_ALIGNED_THRESHOLD=0.40
 #mbk_Species=
 #mbk_Genus=
 #mbk_Family=
-#mabk_AboveF=
+#mbk_AboveF=
 #mbk_TopSpecies=
 #mbk_TopGenus=
 #mbk_TopFamily=
@@ -239,13 +251,13 @@ Start by generating a blast database by running
 
     metabinkit_blastgendb -f tests/fasta/test_refdb.fasta -o quick_test/refdb/db1 -c -t 2
 
-A small blast database will be created in the folder `test/refdb/db1`.
+A small blast database will be created in the folder `quick_test/refdb/db1`.
 
 In the folder `tests/samples/s4/` there is a fastq file compressed with gzip (`barcode31.fastq.gz`). To process this file run the command:
 
     msi  -I tests/metadata/metadata2.tsv  -i tests/samples/s4/ -o quick_test/t4 -b quick_test/refdb/db1
 
-The ouput files will be placed in `quick_test/t4`:
+The output files will be placed in `quick_test/t4`:
  
     $ ls -F quick_test/t4/
     2020-06-02.versions.txt  barcode31/  binres.tsv.gz  bin.tsv.gz  results.fasta.gz  results.tsv.gz  running.stats.tsv.gz
@@ -265,6 +277,17 @@ To run the above examples it is assumed that MSI is installed and configured. To
 Note that it may need to be necessary to give permission to docker to access your local folder (in order to access the input files and write the output files). This can be done by running the command
 
     chcon -Rt svirt_sandbox_file_t $PWD
+
+#### Helper Scripts
+
+MSI includes additional post-processing and reporting scripts in `scripts/`:
+
+| Script | Purpose | Example |
+| :--- | :--- | :--- |
+| `msi_res2taxatable` | Converts `binres.tsv.gz` into per-adapter taxa × sample abundance TSV tables | `msi_res2taxatable -i results/binres.tsv.gz -o taxa_table` |
+| `msi_display_report` | Launches an interactive Shiny/flexdashboard explorer for `results.tsv.gz` | `msi_display_report -t results/results.tsv.gz -n "My Study"` |
+| `msi_cluster2reads` | Maps a list of read IDs back to their final CD-HIT clusters and BLAST hits | `msi_cluster2reads -o results -i read_ids.txt` |
+| `msi_rename_columns.sh` | Replaces sample identifiers in a TSV/TSV.GZ using metadata columns | `msi_rename_columns.sh -i results/results.tsv.gz -I metadata.tsv -O barcode_name -N ss_sample_id` |
 
 #### How it works
 

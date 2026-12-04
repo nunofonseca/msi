@@ -91,7 +91,7 @@ lint:
 	fi
 
 clean:
-	rm -rf msi_tests_res "$(APPTAINER_TMPDIR)"
+	rm -rf msi_tests_res msi_tests_res.* "$(APPTAINER_TMPDIR)"
 
 distclean: clean
 	rm -rf "$(SIF_IMAGE)" "$(CONDA_ENV_DIR)"
