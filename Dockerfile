@@ -1,6 +1,6 @@
 FROM fedora:44
 LABEL maintainer="nuno.fonseca at gmail.com"
-LABEL version="0.3.8"
+LABEL version="0.4.0"
 
 ## wrapper to msi
 RUN printf '#!/usr/bin/env bash\nsource /opt/msi_install/msi_env.sh\nexec /opt/msi_install/bin/msi "$@"\n' > /usr/bin/msi \

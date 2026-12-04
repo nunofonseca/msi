@@ -3,7 +3,7 @@ From: fedora:44
 
 %labels
     Maintainer nuno.fonseca at gmail.com
-    Version 0.3.8
+    Version 0.4.0
     Description MSI - Taxonomic identification pipeline for amplicon sequencing reads
 
 %files

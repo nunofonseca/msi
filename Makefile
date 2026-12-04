@@ -2,7 +2,7 @@
         test-unit test test-container test-apptainer test-docker test-conda \
         lint clean distclean release release2master
 
-VERSION          ?= 0.3.8
+VERSION          ?= 0.4.0
 DEV_BRANCH       ?= devel
 MSI_INSTALL_DIR  ?= $(CURDIR)/msi_install
 APPTAINER        ?= apptainer
