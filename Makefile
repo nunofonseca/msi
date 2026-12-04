@@ -1,6 +1,8 @@
-.PHONY: help build apptainer-build docker-build install conda-env \
-        test-unit test test-container test-apptainer test-docker test-conda lint clean distclean
+.PHONY: help all build apptainer-build docker-build install conda-env \
+        test-unit test test-container test-apptainer test-docker test-conda \
+        lint clean distclean update_version release
 
+VERSION          ?= 0.3.8
 MSI_INSTALL_DIR  ?= $(CURDIR)/msi_install
 APPTAINER        ?= apptainer
 SIF_IMAGE        ?= $(CURDIR)/msi.sif
@@ -27,8 +29,12 @@ help:
 	@echo "  make test-apptainer   - Run full test suite inside $(SIF_IMAGE)"
 	@echo "  make test-docker      - Run full test suite inside $(DOCKER_IMAGE)"
 	@echo "  make lint             - Run bash -n, perl -cw, and shellcheck (if available)"
+	@echo "  make update_version   - Bump MSI_VERSION to VERSION ($(VERSION)), commit, and tag"
+	@echo "  make release          - Bump MSI_VERSION ($(VERSION)) on devel, merge to master, tag, and push"
 	@echo "  make clean            - Remove temporary test outputs (msi_tests_res)"
 	@echo "  make distclean        - Remove temporary test outputs, $(SIF_IMAGE), and $(CONDA_ENV_DIR)"
+
+all: help
 
 build: apptainer-build
 
@@ -95,3 +101,23 @@ clean:
 
 distclean: clean
 	rm -rf "$(SIF_IMAGE)" "$(CONDA_ENV_DIR)"
+
+update_version:
+	git pull
+	sed -i 's/MSI_VERSION=.*/MSI_VERSION="$(VERSION)"/' scripts/* && \
+	git commit -m "New version $(VERSION)" scripts/
+	git tag -a "$(VERSION)" -m "v$(VERSION)"
+	# git push --follow-tags
+
+release:
+	git checkout devel && \
+	git pull && \
+	sed -i 's/MSI_VERSION=.*/MSI_VERSION="$(VERSION)"/' scripts/* && \
+	git commit -m "New version $(VERSION)" scripts/ && \
+	git push && \
+	git checkout master && \
+	git pull && \
+	git merge devel && \
+	git tag -a "$(VERSION)" -m "v$(VERSION)" && \
+	git push --follow-tags && \
+	git checkout devel
