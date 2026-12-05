@@ -84,7 +84,7 @@ function install_blast_db {
     ncbi-blast-dbs nt taxdb
     for f in *.tar.gz; do
 	[ -e "$f" ] || continue
-	tar xzvf "$f"
+	tar --no-same-owner -xzvf "$f"
 	rm -f "$f"
     done
     ## make index
@@ -98,7 +98,7 @@ function install_fastq_utils {
     pinfo "Installing fastq_utils..."
     rm -f tmp.tar.gz
     wget -c $fastq_utils_URL -O tmp.tar.gz
-    tar -zxvf tmp.tar.gz
+    tar --no-same-owner -zxvf tmp.tar.gz
     pushd fastq_utils-${fastq_utils_VERSION}
     CFLAGS=  ./install_deps.sh
     make install
@@ -112,7 +112,7 @@ function install_metabinkit {
     pinfo "Installing metabinkit..."
     rm -f tmp.tar.gz
     wget -c $metabinkit_URL -O tmp.tar.gz
-    tar -zxvf tmp.tar.gz
+    tar --no-same-owner -zxvf tmp.tar.gz
     pushd metabinkit-${metabinkit_VERSION}
     CFLAGS=  ./install.sh -i $INSTALL_DIR
     popd
@@ -177,7 +177,7 @@ function install_minimap2 {
     pushd $TEMP_FOLDER
     rm -f tmp.tar.gz
     wget -c $minimap2_URL -O tmp.tar.gz
-    tar -jxvf tmp.tar.gz
+    tar --no-same-owner -jxvf tmp.tar.gz
     cp minimap2-${minimap2_VERSION}_x64-linux/{minimap2,k8,paftools.js} $INSTALL_BIN
     rm -rf minimap2-${minimap2_VERSION}_x64-linux  tmp.tar.gz
     popd
@@ -189,11 +189,11 @@ function install_racon {
     pushd $TEMP_FOLDER
     rm -f tmp.tar.gz
     wget -c $racon_URL -O tmp.tar.gz
-    tar -xzvf tmp.tar.gz
+    tar --no-same-owner -xzvf tmp.tar.gz
     pushd racon-${racon_VERSION}
     mkdir -p build
     pushd build
-    cmake -DCMAKE_BUILD_TYPE=Release ..
+    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_CXX_FLAGS="-include cstdint" ..
     make
     cp bin/racon $INSTALL_BIN
     popd
@@ -219,7 +219,7 @@ function install_cd-hit {
     pushd $TEMP_FOLDER
     rm -f tmp.tar.gz
     wget -c $CD_HIT_URL -O tmp.tar.gz
-    tar -zxvf tmp.tar.gz
+    tar --no-same-owner -zxvf tmp.tar.gz
     pushd cd-hit-v$CD_HIT_VERSION-$CD_HIT_DATE
     make
     PREFIX=$INSTALL_BIN  make install
